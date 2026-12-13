@@ -119,7 +119,7 @@ Add `include/` to your include paths and compile all nine C++ files in `src/` (p
 Nova::Theme theme;
 bool enabled = true;
 float volume = 0.65f;
-char name[128] = "Robin";
+char name[128] = "Guest";
 int selected = 0;
 
 // Call once after ImGui::CreateContext(), outside a frame,
