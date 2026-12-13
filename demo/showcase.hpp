@@ -13,7 +13,7 @@ struct Showcase
     bool Automatic = false;
     bool Smooth = true;
     bool UseIcon = true;
-    char Username[128] = "Alex";
+    char Username[128] = "Guest";
     char Search[128] = "";
     char Description[512] = "";
     char Password[128] = "";
