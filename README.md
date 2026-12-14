@@ -5,6 +5,25 @@ widgets, animations and visual styles.
 
 **Version:** 1.26.0-rc.1 · C++17 core / C++20 extras · Windows & Linux
 
+![Nova UI component showcase in the Nebula theme](docs/previews/showcase.png)
+
+<details>
+<summary>Preview gallery — all seven themes and standalone demos</summary>
+
+**Themes**
+
+![Classic, Eclipse / Orbit, Nebula, Vanguard, Mono, Ember and Slate](docs/previews/themes.png)
+
+**Nova Explorer** — example file browser built with Nova UI.
+
+![Nova Explorer](docs/previews/explorer.png)
+
+**Nova Bone Studio** — fictional 3D rig visualization built with Nova UI.
+
+![Nova Bone Studio in the Ember theme](docs/previews/bone-studio.png)
+
+</details>
+
 ## Features
 
 - Seven themes: Classic, Eclipse / Orbit, Nebula, Vanguard, Mono, Ember and Slate.
