@@ -1,8 +1,40 @@
-# Nova UI · v1.25.0-rc.1
+# Nova UI · v1.26.0-rc.1
 
 Nova UI is a standalone C++17 core widget library (C++20 for extras and showcase) for Dear ImGui. It comes with native Windows (Win32/DX11) and Linux (SDL2/OpenGL3) showcase applications. The core uses Dear ImGui 1.92.9b and its internal widget APIs. Retest before upgrading ImGui.
 
 The v1.20 base brought the reusable UI from BasicGraphicsHook v1.20.0-rc.1 into Nova UI. Existing projects can keep including `<nova/nova.hpp>`. If you list sources manually, add `advanced.cpp`, `components.cpp`, `inputs.cpp`, `layout.cpp`, `structure.cpp`, `workspace.cpp`, `forms.cpp` and `collection.cpp`. The build scripts already include them.
+
+## v1.26 ListView
+
+A reusable file-list / asset-browser widget, inspired by Nova Explorer's improved
+file list. It does not replace or change the existing `DataTable` API.
+
+- Rounded, full-width hover and selection, theme-aware panel and keyboard focus.
+- Aligned, clickable sort headings, icon padding and UTF-8-safe ellipsis (including
+  literal `##` in filenames). Fixed widths shrink in narrow views; zero widths stretch.
+- Optional vector/texture icons using `Nova::Icon`, disabled rows, empty states,
+  caller-owned sort state, and fixed-height virtualization for large lists.
+- Single click selects, double click or focused Enter activates. Sort and selection
+  are caller-owned, so sorting does not invalidate a stable row key.
+
+```cpp
+static Nova::ListViewState sort{0, false};
+static std::string selection = "notes";
+const Nova::ListViewColumn columns[] = {{"Name", 0}, {"Type", 100}};
+const char* cells[] = {"Notes.md", "Document"};
+const Nova::ListViewRow rows[] = {
+    {"notes", cells, 2, Nova::Icons::Image(Nova::Icons::Type)}
+};
+auto result = Nova::ListView("files", columns, 2, rows, 1, selection.c_str(), sort);
+if (result.Clicked >= 0) selection = rows[result.Clicked].Key;
+if (result.Activated >= 0) { /* open caller-owned resource */ }
+if (result.SortChanged) { /* sort rows next frame using sort.SortColumn/Descending */ }
+```
+
+All keys must be unique and stable; cells and keys are borrowed during the call.
+Use `ListViewOptions` for row/header sizes, spacing, height, optional header,
+reserved icon space, disabled state and empty text. The Structure showcase
+demonstrates sorting and selection next to the original table.
 
 ## v1.25 image and icon system
 

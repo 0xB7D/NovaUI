@@ -402,6 +402,33 @@ Nova::TitleBarResult Showcase::Draw(ImVec2 clientSize, bool maximized)
     }
     else if (Selected==7)
     {
+        ImGui::TextUnformatted("Asset browser");
+        const char* data[][3]={{"Atlas.png","Texture","12 KB"},{"Background.png","Texture","8 MB"},
+            {"Project notes with a very long filename.md","Document","4 KB"},{"Preset A.json","Profile","3 KB"},
+            {"UI glyphs","Folder","-"},{"Default.json","Profile","1 KB"}};
+        const char* keys[]={"atlas","background","notes","preset","glyphs","default"};
+        const Nova::Icons::Painter icons[]={Nova::Icons::Picture,Nova::Icons::Picture,Nova::Icons::Type,
+            Nova::Icons::Settings,Nova::Icons::Folder,Nova::Icons::Settings};
+        const int sizes[]={12,8192,4,3,0,1};
+        int order[]={0,1,2,3,4,5};
+        std::stable_sort(std::begin(order),std::end(order),[&](int a,int b)
+        {
+            int cmp=ResourceSort.SortColumn==2?(sizes[a]>sizes[b])-(sizes[a]<sizes[b]):
+                std::strcmp(data[a][ResourceSort.SortColumn==1?1:0],data[b][ResourceSort.SortColumn==1?1:0]);
+            return ResourceSort.Descending?cmp>0:cmp<0;
+        });
+        Nova::ListViewRow listRows[6];
+        for(int i=0;i<6;++i)
+        {
+            int j=order[i];
+            listRows[i]={keys[j],data[j],3,Nova::Icons::Image(icons[j],j==4?IM_COL32(232,184,105,255):ImGui::ColorConvertFloat4ToU32(t.Muted)),true};
+        }
+        const Nova::ListViewColumn listCols[]={{"Name",0},{"Type",100},{"Size",80}};
+        Nova::ListViewOptions listOptions;listOptions.Height=282;
+        const auto listResult=Nova::ListView("asset-list",listCols,3,listRows,6,ResourceSelected.c_str(),ResourceSort,listOptions,t);
+        if(listResult.Clicked>=0)ResourceSelected=listRows[listResult.Clicked].Key;
+        if(listResult.Activated>=0)ResourceAction=std::string("Opened ")+listRows[listResult.Activated].Cells[0];
+        if(!ResourceAction.empty())ImGui::TextUnformatted(ResourceAction.c_str());
         Nova::SplitOptions split;
         split.Size={0,284}; split.MinimumFirst=150; split.MinimumSecond=240;
         Nova::SplitPanel("asset-workspace",&SplitRatio,[&]()

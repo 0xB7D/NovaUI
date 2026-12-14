@@ -1311,6 +1311,56 @@ int main()
     test.Run([&](){for(auto painter:builtins){Nova::Image(Nova::Icons::Image(painter),{{24,24}},iconTheme);ImGui::SameLine();}});
     CHECK(ImGui::GetDrawData()->TotalVtxCount>0);
 
+    // ListView: full-row hit targets, stable literal keys, sorting, disabled rows,
+    // vector icon placement and large-list virtualization.
+    Nova::ListViewColumn lvCols[]={{"Name",0},{"Type",100},{"Size",80}};
+    const char* lvCells[][3]={{"Untitled###literal.ahk","Script","17 KB"},{"A very long filename that should truncate safely.txt","Document","1 KB"},{"Disabled","Folder","-"}};
+    Nova::ListViewRow lvRows[]={{"first###id",lvCells[0],3,Nova::Icon{{},{},{},Probe0},true},
+                              {"second###id",lvCells[1],3,{},true},{"disabled",lvCells[2],3,{},false}};
+    Nova::ListViewState lvState{0,false};Nova::ListViewOptions lvOpts;lvOpts.Height=180;
+    Nova::ListViewResult lvResult;std::string lvSelected;int lvClicked=-1,lvActivated=-1;bool sortChanged=false;
+    auto lvTheme=Nova::NebulaTheme();lvTheme.Animations.Enabled=false;Nova::ApplyTheme(lvTheme);
+    auto drawList=[&](){
+        lvResult=Nova::ListView("test-list",lvCols,3,lvRows,3,lvSelected.c_str(),lvState,lvOpts,lvTheme);
+        if(lvResult.Clicked>=0){lvClicked=lvResult.Clicked;lvSelected=lvRows[lvClicked].Key;}
+        if(lvResult.Activated>=0)lvActivated=lvResult.Activated;
+        sortChanged|=lvResult.SortChanged;
+    };
+    probe[0]={};
+    test.Run(drawList);test.Run(drawList);
+    CHECK(probe[0].Calls>0&&probe[0].Position.x>=7&&probe[0].Size<=16.01f);
+    const auto iconPosition=probe[0].Position;
+    // Click the right-hand size column rather than the filename.
+    test.Click(drawList,740,iconPosition.y+8);
+    CHECK(lvClicked==0&&lvSelected=="first###id");
+    for(int frame=0;frame<24;++frame)test.Run(drawList);
+    lvActivated=-1;
+    test.Click(drawList,740,iconPosition.y+8);
+    test.Click(drawList,740,iconPosition.y+8);
+    CHECK(lvActivated==0);
+    test.Click(drawList,740,iconPosition.y+8+2*(33+4));
+    CHECK(lvClicked==0&&lvSelected=="first###id");
+    test.Click(drawList,750,iconPosition.y-22);
+    CHECK(sortChanged&&lvState.SortColumn==2&&!lvState.Descending);
+    sortChanged=false;test.Click(drawList,750,iconPosition.y-22);
+    CHECK(sortChanged&&lvState.Descending);
+    // Disabled whole list cannot click or activate.
+    lvOpts.Enabled=false;lvClicked=-1;lvActivated=-1;
+    test.Click(drawList,740,iconPosition.y+8);
+    CHECK(lvClicked==-1&&lvActivated==-1);
+    lvOpts.Enabled=true;
+    std::vector<Nova::ListViewRow> many(10000,lvRows[0]);
+    std::vector<std::string> manyKeys(many.size());
+    for(std::size_t i=0;i<many.size();++i){manyKeys[i]=std::to_string(i);many[i].Key=manyKeys[i].c_str();}
+    probe[0]={};
+    test.Run([&](){Nova::ListView("large-list",lvCols,3,many.data(),static_cast<int>(many.size()),nullptr,lvState,lvOpts,lvTheme);});
+    CHECK(probe[0].Calls<30);
+    test.Run([&](){Nova::ListView("empty-list",lvCols,3,nullptr,0,nullptr,lvState,lvOpts,lvTheme);});
+    CHECK(ImGui::GetDrawData()->TotalVtxCount>0);
+    // Tiny and scaled layouts must not assert or run unbounded.
+    auto scaled=lvTheme;scaled.Scale=1.5f;
+    test.Run([&](){ImGui::BeginChild("narrow-list",{120,130});Nova::ListView("narrow",lvCols,3,lvRows,3,nullptr,lvState,lvOpts,scaled);ImGui::EndChild();});
+
     Showcase showcase;
     for (auto theme:{Nova::DefaultTheme(),Nova::EclipseOrbitTheme(),Nova::NebulaTheme(),Nova::VanguardTheme(),Nova::MonoTheme(),Nova::EmberTheme(),Nova::SlateTheme()})
     for (auto orientation:{Nova::TabOrientation::Horizontal,Nova::TabOrientation::Vertical})

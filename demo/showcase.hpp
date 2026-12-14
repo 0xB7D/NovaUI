@@ -38,6 +38,8 @@ struct Showcase
     float SplitRatio = .34f;
     bool TreeWorkspace = true, TreeAssets = true;
     int TreeSelected = 0, AccordionActive = 0;
+    Nova::ListViewState ResourceSort{0,false};
+    std::string ResourceSelected="atlas", ResourceAction;
     int SampleCount = 16;
     float Intensity = .75f;
     bool Preview = true, LoopPreview = false;
