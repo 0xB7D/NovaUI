@@ -1,8 +1,187 @@
-# Nova UI · v1.20.0-rc.1
+# Nova UI · v1.25.0-rc.1
 
-Nova UI is a standalone C++17 widget library for Dear ImGui. It comes with native Windows (Win32/DX11) and Linux (SDL2/OpenGL3) showcase applications. The core uses Dear ImGui 1.92.9b and its internal widget APIs. Retest before upgrading ImGui.
+Nova UI is a standalone C++17 core widget library (C++20 for extras and showcase) for Dear ImGui. It comes with native Windows (Win32/DX11) and Linux (SDL2/OpenGL3) showcase applications. The core uses Dear ImGui 1.92.9b and its internal widget APIs. Retest before upgrading ImGui.
 
-This release brings the reusable UI from BasicGraphicsHook v1.20.0-rc.1 into Nova UI. Existing projects can keep including `<nova/nova.hpp>`. If you list sources manually, add `advanced.cpp`, `components.cpp`, `inputs.cpp` and `layout.cpp`. The build scripts already include them.
+The v1.20 base brought the reusable UI from BasicGraphicsHook v1.20.0-rc.1 into Nova UI. Existing projects can keep including `<nova/nova.hpp>`. If you list sources manually, add `advanced.cpp`, `components.cpp`, `inputs.cpp`, `layout.cpp`, `structure.cpp`, `workspace.cpp`, `forms.cpp` and `collection.cpp`. The build scripts already include them.
+
+## v1.25 image and icon system
+
+The **Icons** showcase demonstrates the shared `Nova::Icon` representation:
+vector painters and borrowed renderer textures (including atlas regions with
+custom UVs and preserved source aspect ratio). No decoding, GPU allocation or
+file I/O is performed in the core.
+
+- `TextureImage` wraps a texture reference, source dimensions, optional UVs and tint.
+- `Image` draws a static aspect-fit preview; optional stretch, border, tooltip.
+- `IconButton` draws a compact icon-only themed button with a stable caller ID.
+- `ImageButton` fills a padded button with a texture or painter. Clicks return
+  true just like `Button`; the caller owns selection and actions.
+- `ButtonOptions` adds `ImagePosition`, `ImageSize`, `ImageSpacing`,
+  `HorizontalPadding` without changing previous aggregate field order.
+- `ToggleOptions` adds label images on either side, plus `OnImage` and
+  `OffImage` in the animated thumb. `ThumbImageSize` is bounded by the actual
+  theme thumb geometry; use a larger track for legible symbols. Vector thumb icons
+  get automatic contrast by default; disable `AutoThumbTint` to preserve an explicit tint.
+  Raster textures always retain their own tint.
+- 20 new original built-in vector painters (32 total); no icon font dependency.
+
+```cpp
+#include <nova/nova.hpp>
+#include <nova/icons.hpp>
+Nova::ButtonOptions button;
+button.Image = Nova::Icons::Image(Nova::Icons::Folder);
+button.ImagePosition = Nova::IconPosition::Right;
+if (Nova::Button("Open", button)) { /* caller action */ }
+
+Nova::ToggleOptions toggle;
+toggle.Image = Nova::Icons::Image(Nova::Icons::Volume);
+toggle.OnImage = Nova::Icons::Image(Nova::Icons::Check, IM_COL32(20,20,20,255));
+toggle.OffImage = Nova::Icons::Image(Nova::Icons::Cross, IM_COL32(20,20,20,255));
+toggle.Width = 58; toggle.Height = 30;
+Nova::Toggle("Audio", &enabled, toggle);
+
+// Host decodes/uploads its own image. Keep the texture alive through rendering.
+auto image = Nova::TextureImage(textureRef, {1920,1080});
+Nova::Image(image, {{160,90}});
+Nova::ImageButton("preview", image);
+```
+
+The standalone uses an ImGui-owned RGBA atlas region for its custom raster
+preview (refreshes UVs when drawing). Native host resource loading remains
+the application's responsibility; PNG/JPEG decoding is not bundled.
+Existing vector icon, tab, titlebar and textbox APIs remain source-compatible.
+
+## v1.24 collections and feedback (phase four)
+
+The **Gallery** showcase completes the original widget roadmap. All components
+are opt-in and use caller-owned data.
+- `ImageGallery`: selectable responsive grid, borrowed ImGui textures with
+  aspect-fit and UVs, optional custom preview painter. No file decoding or
+  texture ownership in the core. The sample uses original procedural artwork.
+- `Pagination`: zero-based page, previous/next, nearby pages and first/last
+  shortcuts when space permits, compact display on narrow layouts.
+- `FloatingActionButton`: anchors to the visible bottom-right corner of its
+  window or child. Draw after the content; reserve that corner from other inputs.
+  Supports an optional icon and tooltip (default is a plus).
+- `EditableList`: select, edit, add, remove and reorder caller-owned strings
+  using a 127-byte UTF-8 draft buffer. Configure the item limit.
+- `Rating`: integer zero-to-maximum rating with hover preview and optional clear.
+- `Skeleton`: animated shimmer placeholders with theme reduced-motion support.
+- `Scrollbar`: horizontal or vertical track with proportional thumb, drag,
+  track click and focused keyboard adjustment. Caller supplies content/viewport
+  extents and applies the returned offset to their scrollable content. This
+  is standalone, not a global override of Dear ImGui scrollbars.
+
+Add `src/collection.cpp` to manual source lists. No new dependencies.
+
+## v1.23 navigation and forms (phase three)
+
+The **Forms** showcase adds reusable C++17 components:
+- `Breadcrumbs`: clickable ancestors, current item, wrapping on narrow layouts.
+- `StatusBar`: a full-width status strip with neutral/success/warning/error accents.
+  Draw it in normal flow or in a host-reserved footer; does not pin itself.
+- `TagInput`: caller-owned UTF-8 strings and draft, add with Enter or +, remove
+  by clicking a chip. Trims ASCII whitespace, rejects empty/duplicate tags
+  (case-sensitive), preserves rejected text, supports a caller-set tag limit.
+- `RadioButton` / `RadioGroup`: single-selection choice, using caller-owned integer.
+- `DatePicker`: inline Gregorian calendar, Monday-first, range 0001–9999,
+  browse months (Shift-click arrows browses years), choose a day to commit and
+  close. `DaysInMonth`, `IsValidDate` and `Weekday` are independent helpers.
+- `TimePicker`: two bounded 24-hour numeric steppers (hours/minutes), no
+  timezone or scheduling side effects.
+
+Add `src/forms.cpp` to manual source lists. No new dependencies.
+
+## v1.22 interactive studio widgets (phase two)
+
+The **Studio** showcase page demonstrates three more opt-in C++17 components:
+
+- `Chart`: read-only line, area and grouped-bar plots, multi-series colors, optional
+  sample labels, automatic/manual range, hover tooltips and returned clicked sample.
+  Dense lines/areas retain bucket extrema and gaps; dense bars are sampled for drawing.
+- `CommandPalette`: searchable labels, details and keywords, Up/Down selection,
+  Enter/click activation and Escape dismissal. It returns an original item index;
+  the caller runs the action. The showcase opens it with Ctrl+K.
+- `FileDropZone`: accepts native host-provided UTF-8 paths at client coordinates
+  and in-app ImGui payloads named NOVA_FILE_PATH. It does not open or read any file.
+  Feed `FileDropQueue::Push(path,position)` from the host, draw the zone, then clear
+  any remaining events at frame end. Native SDL2/Win32 showcase adapters are included;
+  SDL2 uses the current mouse position because its drop events lack coordinates.
+
+Add `src/workspace.cpp` to manual source lists. The standalone host adapters are
+separate from the renderer-independent core. Native OS drag/drop requires platform
+runtime testing.
+
+## v1.21 structural widgets (phase one)
+
+Five opt-in components are now available in the C++17 core, with examples on the
+standalone showcase's **Structure** page:
+
+- `SplitPanel`: caller-owned ratio, horizontal/vertical orientation, per-pane minimum sizes, draggable divider and keyboard adjustment.
+- `BeginTreeNode` / `EndTreeNode` and `TreeLeaf`: nested animated, clipped branches and caller-controlled leaf selection.
+- `BeginDataTable` / `EndDataTable`: sortable/resizable columns, optional striped rows and a scrolling frozen header. Read `GetDataTableSort()` and sort your own model.
+- `BeginAccordionItem` / `EndAccordionItem`: sections sharing one caller-owned active index; -1 closes all.
+- `StepperInt` and `StepperFloat`: editable, bounded values and repeatable increment/decrement controls. Enter commits typed values.
+
+Node and accordion body heights are explicit logical-pixel budgets; call matching End
+only when Begin returns true. All components can be used independently and follow the
+current Nova theme. Add `src/structure.cpp` if listing source files manually.
+
+### Widget roadmap
+
+All four planned phases are implemented as of v1.24. Further platform validation and stabilization are recommended before a stable release.
+
+## Slate experimental understated gaming theme
+
+Use `Nova::Theme theme = Nova::SlateTheme();` followed by `Nova::ApplyTheme(theme);`.
+Slate offers matte charcoal surfaces, cool blue accents, outlined circular slider
+handles, softly rounded controls and discreet navigation indicators, without
+ambient lighting or gradients. The showcase starts in Slate for this experiment.
+All seven styles remain selectable in Appearance. Classic remains the core default.
+
+## Ember experimental compact gaming theme
+
+Use `Nova::Theme theme = Nova::EmberTheme();` followed by `Nova::ApplyTheme(theme);`.
+Ember pairs steel-blue surfaces with coral accents, compact control spacing,
+rectangular inset controls and distinctive section header strips. Its layout,
+icons and interaction behavior belong to Nova UI. Ember remains selectable alongside the other styles in Appearance. Classic remains the core default.
+
+## Mono experimental ultra-minimal theme
+
+Use `Nova::Theme theme = Nova::MonoTheme();` followed by `Nova::ApplyTheme(theme);`.
+Mono removes atmospheric effects, filled card backgrounds, glowing edges and decorative
+navigation containers. A grayscale palette, slim underlined controls, generous spacing,
+and a typography-led hierarchy distinguish it from the other themes.
+Use `Nova::ThemeForStyle(style)` to construct any of the built-in visual styles.
+Mono remains selectable in Appearance.
+
+## Vanguard experimental gaming theme
+
+Use `Nova::Theme theme = Nova::VanguardTheme();` followed by `Nova::ApplyTheme(theme);`.
+Vanguard uses angular controls, crisp cyan selection indicators, technical edge lighting,
+and dark blue graphite panels. Appearance lets you switch between all seven themes. The core library default remains Classic.
+
+## Nebula experimental theme
+
+Use `Nova::Theme theme = Nova::NebulaTheme();` followed by `Nova::ApplyTheme(theme);`.
+Call `Nova::DrawAtmosphere(theme)` before window content if ambient lighting is desired.
+Nebula combines neutral graphite surfaces, restrained lilac lighting, borderless floating
+controls, pale action buttons, refined text hierarchy and compact pill navigation.
+Classic and Eclipse / Orbit remain selectable from the Appearance page. Nebula remains available alongside Vanguard; the library default remains Classic.
+
+## Eclipse / Orbit experimental theme
+
+Opt into the midnight violet theme and floating capsule widget geometry with
+`Nova::Theme theme = Nova::EclipseOrbitTheme();` and `Nova::ApplyTheme(theme);`.
+`Nova::DrawAtmosphere(theme)` is an optional window-local ambient-light pass; call
+it before drawing controls in a window. The unchanged default is Classic.
+The extended demo offers Classic, Eclipse / Orbit, Nebula, Vanguard, Mono, Ember and Slate in Appearance.
+This is a local visual experiment, not an upstream release.
+
+## Extended component showcase (local demo)
+
+The standalone showcase uses C++20 to expose optional modules. The reusable core remains C++17.
+Three pages have been added alongside the original four: Widgets (advanced controls and indicators), Effects (interactive live drawing effects), and Tools (notifications, console, vector icons and a demo hotkey). Settings are in memory for this demo. This is a local showcase variant, not a new upstream library release.
 
 ## What's new
 
@@ -87,7 +266,7 @@ sh run.sh --smoke-test
 SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 sh run.sh --smoke-test
 ```
 
-The smoke test checks actual nonuniform framebuffer pixels and OpenGL errors across all four showcase pages in both orientations, plus the host's caption drag/control/resize hit-test routing. Offscreen rendering cannot test real window-manager actions.
+The smoke test checks actual nonuniform framebuffer pixels and OpenGL errors across all nine showcase pages in both orientations, plus the host's caption drag/control/resize hit-test routing. Offscreen rendering cannot test real window-manager actions.
 
 ## Quick start — Windows
 
@@ -220,6 +399,17 @@ Nova::TextBox("Search", name, sizeof(name), o, theme);
 
 Single-line, multiline, password, numeric (decimal text filtering), read-only and disabled input; optional left/right texture icon, placeholder and clear control. Numeric mode filters characters; it is not a numeric parser or validator. Supply a writable null-terminated buffer of the specified capacity. For advanced ImGui callback-based input, call native ImGui InputText directly. The flags option is for flags not requiring callbacks.
 
+### Inline color picker
+
+```cpp
+ImVec4 color{0.23f,0.43f,0.77f,1.f};
+Nova::ColorPickerOptions picker;
+picker.Alpha = true;
+Nova::ColorPicker("Color",&color,picker,theme);
+```
+
+The persistent swatch expands and collapses compact RGBA fields with a height/fade animation. Drag any channel or Ctrl+click it to type a value from 0 to 255. No popup, duplicated swatches or HSV/hex inputs. Set `Alpha=false` for RGB-only editing, `Width=0` for the available width, or `Duration=0` to skip the animation. State is local to the ImGui window and ID; the color remains caller-owned. The Appearance demo and optional AccentPicker helper use this component.
+
 ### Tab navigation
 
 ```cpp
@@ -233,7 +423,7 @@ o.Height = 26.0f;
 Nova::Tabs("navigation", pages, 3, &selected, o, theme);
 ```
 
-Set `Dock = true` for a floating rounded navigation island sized to its compact tabs (Width is an optional maximum). The dock is centered in the available content region by default; set `CenterDock = false` for a left-aligned island. Set `StretchDock = true` to extend the rounded background to Width (or the available width) while retaining the compact centered tab group. Tab order remains left to right. Dock overrides MenuBar for horizontal tabs. Set `MenuBar = true` instead for a full-width horizontal navigation bar with a subtle bottom divider. Draw it immediately after your title bar, before a scrollable page child, to keep it pinned. The original rounded tab group remains available (`Dock = false`, `MenuBar = false`). Horizontal or vertical, optional container / labels / icons, equal or natural-width horizontal tabs, disabled tabs and neutral selected styling. The active page index is caller-owned. Draw the page after the tabs; for vertical layout use `ImGui::SameLine()` and a child region. For many tabs use a broader/scrollable container; NovaUI does not auto-wrap or scroll tab rows. Each widget label supports ImGui's `##unique_id` convention.
+Set `Dock = true` for a floating rounded navigation island sized to its compact tabs (Width is an optional maximum). The dock is centered in the available content region by default; set `CenterDock = false` for a left-aligned island. Set `StretchDock = true` to extend the rounded background to Width (or the available width) while retaining the compact centered tab group. Tab order remains left to right. For vertical navigation, set `StretchDock = true` with `Container = true` to extend the sidebar to the remaining content height while keeping its tabs compact and top aligned. Dock overrides MenuBar for horizontal tabs. Set `MenuBar = true` instead for a full-width horizontal navigation bar with a subtle bottom divider. Draw it immediately after your title bar, before a scrollable page child, to keep it pinned. The original rounded tab group remains available (`Dock = false`, `MenuBar = false`). Horizontal or vertical, optional container / labels / icons, equal or natural-width horizontal tabs, disabled tabs and neutral selected styling. The active page index is caller-owned. Draw the page after the tabs; for vertical layout use `ImGui::SameLine()` and a child region. For many tabs use a broader/scrollable container; NovaUI does not auto-wrap or scroll tab rows. Each widget label supports ImGui's `##unique_id` convention.
 
 ## Theme and layout
 
@@ -327,7 +517,7 @@ PanelTransitionKind supports Minimize (200 ms), Maximize (220 ms), Restore (220 
 
 ## Tests
 
-`test.bat` runs headless C++ tests on Windows using MSVC. On Linux or another POSIX machine with a C++17 compiler, run `sh test.sh`. CMake registers the suite with CTest. Add `-DNOVA_BUILD_EXTRAS_TESTS=ON` to include the C++20 tests. For headless builds use `-DNOVA_BUILD_DEMO=OFF -DNOVA_BUILD_LINUX_HOST=OFF`.
+`test.bat` runs headless C++ tests on Windows using MSVC. On Linux or another POSIX machine with a C++20 compiler, run `sh test.sh`. CMake registers the suite with CTest. Add `-DNOVA_BUILD_EXTRAS_TESTS=ON` to include the C++20 tests. For headless builds use `-DNOVA_BUILD_DEMO=OFF -DNOVA_BUILD_LINUX_HOST=OFF`.
 
 The tests simulate ImGui frames and actual input events without needing a GPU or window. Tests cover title bar visibility combinations and actions, enabled/disabled controls, slider dragging/steps/direct input, text editing and clear, horizontal/vertical navigation and compact menu-bar and dock interaction, DPI-style reapplication, tween retargeting and timing, dock highlight motion, press shrink, symbol-free title controls, presentation transforms, panel transitions, page fades, and rendering the showcase's pages. Native Windows/DX11 execution needs a Windows machine, and real Linux compositor behavior needs a graphical desktop session.
 

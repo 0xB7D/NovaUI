@@ -206,6 +206,7 @@ int main(int argc, char** argv)
     host.Renderer = true;
 
     Showcase showcase;
+    showcase.InitializeImagePreview();
     UpdateScale(host.Window, showcase, host.Caption);
     SDL_SetWindowSize(host.Window, static_cast<int>(800 * showcase.Theme.Scale),
                       static_cast<int>(680 * showcase.Theme.Scale));
@@ -230,6 +231,7 @@ int main(int argc, char** argv)
     presentation.Start(showcase.Theme);
     if (!smoke) SDL_ShowWindow(host.Window);
     const Uint32 windowId = SDL_GetWindowID(host.Window);
+    SDL_EventState(SDL_DROPFILE,SDL_ENABLE);
     bool closingRequested = false;
     int frames = 0;
     while (true)
@@ -240,6 +242,18 @@ int main(int argc, char** argv)
         while (SDL_PollEvent(&event))
         {
             ImGui_ImplSDL2_ProcessEvent(&event);
+            if(event.type==SDL_DROPFILE)
+            {
+                if(event.drop.windowID==windowId && event.drop.file)
+                {
+                    int x=0,y=0;
+                    SDL_GetMouseState(&x,&y);
+                    showcase.Drops.Push(event.drop.file,{float(x),float(y)});
+                    input=true;
+                }
+                SDL_free(event.drop.file);
+            }
+            else if(event.type==SDL_DROPTEXT) SDL_free(event.drop.file);
             if (event.type == SDL_QUIT) closingRequested = true;
             if (event.type == SDL_WINDOWEVENT && event.window.windowID == windowId)
             {
@@ -290,8 +304,8 @@ int main(int argc, char** argv)
         ImGui::NewFrame();
         if (smoke)
         {
-            showcase.Selected = (frames / 2) % 4;
-            showcase.Orientation = frames < 8 ? Nova::TabOrientation::Horizontal : Nova::TabOrientation::Vertical;
+            showcase.Selected = (frames / 2) % Showcase::PageCount;
+            showcase.Orientation = frames < Showcase::PageCount * 2 ? Nova::TabOrientation::Horizontal : Nova::TabOrientation::Vertical;
         }
         host.Caption.Bar = showcase.Draw(io.DisplaySize, (SDL_GetWindowFlags(host.Window) & SDL_WINDOW_MAXIMIZED) != 0);
         host.Caption.ClientSize = io.DisplaySize;
@@ -341,7 +355,7 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "Smoke test: missing drawable.\n");
             return 1;
         }
-        if (smoke && ++frames == 16)
+        if (smoke && ++frames == Showcase::PageCount * 4)
         {
             std::printf("Smoke test passed: %d OpenGL frames, all pages in both orientations; caption hit-test routing.\n", frames);
             break;

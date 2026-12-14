@@ -162,11 +162,6 @@ namespace Nova
 
     inline bool AccentPicker(Theme& theme, const char* label = "Accent")
     {
-        const auto current = theme.Accent;
-        float rgb[] = {current.x, current.y, current.z};
-        if (!ImGui::ColorEdit3(label, rgb, ImGuiColorEditFlags_DisplayRGB |
-            ImGuiColorEditFlags_Uint8 | ImGuiColorEditFlags_NoOptions)) return false;
-        theme.Accent = {rgb[0], rgb[1], rgb[2], current.w};
-        return true;
+        return Nova::ColorPicker(label,&theme.Accent,{},theme);
     }
 }

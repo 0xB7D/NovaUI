@@ -2,6 +2,8 @@
 #define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
+#include <shellapi.h>
+#include <string>
 #include <d3d11.h>
 #include <dwmapi.h>
 #include "imgui_impl_win32.h"
@@ -23,6 +25,7 @@ namespace
     bool CaptionReady=false;
     bool CloseRequested=false;
     bool InputRequested=false;
+    Nova::FileDropQueue PendingDrops;
 
     void ReleaseTarget()
     {
@@ -127,6 +130,30 @@ namespace
                 ResizeHeight=HIWORD(lp);
             }
             return 0;
+        case WM_DROPFILES:
+        {
+            const HDROP drop=reinterpret_cast<HDROP>(wp);
+            POINT point{};
+            if(DragQueryPoint(drop,&point))
+            {
+                const UINT count=DragQueryFileW(drop,0xFFFFFFFFu,nullptr,0);
+                for(UINT i=0;i<count && PendingDrops.Events.size()<256;++i)
+                {
+                    const UINT length=DragQueryFileW(drop,i,nullptr,0);
+                    if(!length || length>=32768) continue;
+                    std::wstring wide(length+1,L'\0');
+                    if(!DragQueryFileW(drop,i,wide.data(),length+1)) continue;
+                    const int bytes=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,wide.c_str(),-1,nullptr,0,nullptr,nullptr);
+                    if(bytes<=1 || bytes>32768) continue;
+                    std::string utf8(bytes,'\0');
+                    if(WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,wide.c_str(),-1,utf8.data(),bytes,nullptr,nullptr))
+                        PendingDrops.Push(utf8.c_str(),{float(point.x),float(point.y)});
+                }
+            }
+            DragFinish(drop);
+            InputRequested=true;
+            return 0;
+        }
         case WM_CLOSE:
             CloseRequested=true;
             return 0;
@@ -206,8 +233,10 @@ int main()
     {
         ImGui_ImplWin32_Shutdown(); ImGui::DestroyContext(); Cleanup(); DestroyWindow(hwnd); UnregisterClassW(wc.lpszClassName,instance); return 1;
     }
+    showcase.InitializeImagePreview();
     Nova::PresentationAnimation presentation;
     presentation.Start(showcase.Theme);
+    DragAcceptFiles(hwnd,TRUE);
     ShowWindow(hwnd,SW_SHOWDEFAULT);
     UpdateWindow(hwnd);
     bool done=false,occluded=false;
@@ -269,6 +298,8 @@ int main()
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
+        showcase.Drops.Events.swap(PendingDrops.Events);
+        PendingDrops.Clear();
         Caption=showcase.Draw(io.DisplaySize,IsZoomed(hwnd)!=FALSE);
         if (showcase.RequestStartupReplay)
         {
