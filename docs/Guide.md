@@ -2,6 +2,38 @@
 
 For a short introduction, see the [README](../README.md). For new widgets and examples, see the [release notes](Release-notes.md) and [themes](Themes.md).
 
+## Standalone application host
+
+For new standalone apps, start with the root [main.cpp](../main.cpp), which is the only file you need to change initially. Build/run without arguments to launch your own app. Use `build.bat showcase` / `run.bat showcase` (or `sh build.sh showcase` / `sh run.sh showcase` on Linux) to browse the original showcase.
+
+`<nova/app.hpp>` provides the optional `Nova::App` CMake target (C++20). Native hosts use Win32/DX11 and SDL2/OpenGL3. The lower-level `Nova::UI` target still works exactly as before without the application host.
+
+| Option | Meaning |
+| --- | --- |
+| `Title` | Native window and Nova caption title (UTF-8). |
+| `Width`, `Height` | Initial logical window size. |
+| `MinWidth`, `MinHeight` | Minimum logical size when resizable. |
+| `Resizable` | Enable native resize borders and maximize. |
+| `CustomTitleBar` | Use Nova caption or the OS title bar. Linux can fall back to OS chrome if native hit-testing is unavailable. |
+| `TitleBar` | Existing Nova caption configuration: icon, centered title, colors, buttons, height, etc. |
+| `ContentPadding` | Logical pixels of padding around the app drawing area. |
+| `Theme` | Any Nova theme. |
+
+`RunApplication(options, draw, drawWindows)` runs the main-thread event loop and returns an exit code. The required drawing callback receives `AppContext&` and runs inside an active, scrollable content child. Do not call `ImGui::NewFrame`, `Render`, or create a second ImGui context. The optional third callback runs outside the host's ImGui window so it can draw standalone ImGui windows. The context exposes the current DPI-adjusted theme, logical `ContentSize`, and `Drops` for current-frame file-drop events. Use `SetTheme(theme)`, `Close()` and `ReplayStartup()` to request host updates. Keep your persistent state outside the callbacks.
+
+For NovaUI Designer exports, include your generated header and construct the state once before calling `RunApplication`. Draw a single exported content region using `DrawDesignedUI(state, app.Theme)`. In a multi-window project, draw `NovaDesignedProject::DrawProject(state, app.Theme.Scale)` from the optional third callback. These are ImGui windows inside the one native application host; they are not additional OS windows.
+
+To configure CMake for the starter only:
+
+```sh
+cmake -S . -B build -DNOVA_BUILD_APP=ON -DNOVA_BUILD_DEMO=OFF -DNOVA_BUILD_TESTS=OFF
+cmake --build build --config Release
+```
+
+`NovaApp` is the sample executable target. If embedding Nova in another CMake project, `NOVA_BUILD_APP` defaults off; enable it to get `Nova::App`. The `NOVA_BUILD_STARTER` option controls whether to build the sample executable. For a custom target link `Nova::App` and keep one normal `main()` entry point. On Windows, use a console CMake target or include `platform/win32/entry.cpp` for the GUI subsystem.
+
+If you already own your renderer or native host, continue to use only `Nova::UI`, `Nova::ApplyTheme` and the widgets. The application host is entirely optional.
+
 ## Optional modules
 
 The core adds responsive columns, cards, searchable dropdowns, multi-select, range sliders, knobs, progress indicators and animated confirmation dialogs. Call only the controls you need. Appearance panels, consoles, notifications and advanced visual effects stay off the screen until your code requests them.

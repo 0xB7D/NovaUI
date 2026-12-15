@@ -1,5 +1,13 @@
 # Nova UI release notes
 
+## 1.26.0-rc.2 — simpler application start
+
+- Root `main.cpp` and optional native `Nova::App` host; no renderer or platform boilerplate in user app code.
+- Build/run scripts launch the starter by default; use the `showcase` argument for the original demo.
+- Native window settings, DPI scaling, title bar, file drops, theme changes and close/startup requests are exposed through `AppOptions` and `AppContext`.
+- Headless application-frame tests cover content callbacks, controls and independent additional ImGui windows. The existing widget implementation and demo are retained. Native host execution still needs verification on Windows/Linux.
+
+
 Detailed API additions and examples from v1.21 through v1.26. See the [README](../README.md) for the current version and build instructions.
 
 ## v1.26 ListView

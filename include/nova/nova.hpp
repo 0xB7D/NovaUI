@@ -8,7 +8,7 @@
 
 namespace Nova
 {
-    inline constexpr const char* Version = "1.26.0-rc.1";
+    inline constexpr const char* Version = "1.26.0-rc.2";
 
     enum class SliderStyle { Default, Classic, Integrated };
 
