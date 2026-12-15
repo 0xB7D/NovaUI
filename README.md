@@ -48,7 +48,13 @@ int main()
 }
 ```
 
-Keep your application state outside the drawing callback. For a UI exported by NovaUI Designer, include the generated header and call `DrawDesignedUI(state, app.Theme)` inside the callback, with a persistent state instance. Set `ContentPadding = 0` if you want to use exact artboard coordinates; for a multi-window project use the optional third callback to call its generated `NovaDesignedProject::DrawProject(state, app.Theme.Scale)` outside the host window.
+Keep your application state outside the drawing callback.
+
+### Optional: use a generated UI header
+
+If you already have a project exported from NovaUI Designer, place its generated header alongside `main.cpp`. Recent exports provide `MakeDesignedAppOptions()` to restore the designed window settings, and can supply a ready-to-use `main.cpp`. The generated header can be replaced when the design changes while keeping your own application logic.
+
+See the [generated UI guide](docs/Guide.md#generated-ui-headers-optional) for single-window and multi-window examples. The Designer itself is not included in this public release; you can use the normal C++ starter without it.
 
 ### Explore the full showcase
 
