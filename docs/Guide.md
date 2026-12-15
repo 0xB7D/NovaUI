@@ -21,7 +21,51 @@ For new standalone apps, start with the root [main.cpp](../main.cpp), which is t
 
 `RunApplication(options, draw, drawWindows)` runs the main-thread event loop and returns an exit code. The required drawing callback receives `AppContext&` and runs inside an active, scrollable content child. Do not call `ImGui::NewFrame`, `Render`, or create a second ImGui context. The optional third callback runs outside the host's ImGui window so it can draw standalone ImGui windows. The context exposes the current DPI-adjusted theme, logical `ContentSize`, and `Drops` for current-frame file-drop events. Use `SetTheme(theme)`, `Close()` and `ReplayStartup()` to request host updates. Keep your persistent state outside the callbacks.
 
-For NovaUI Designer exports, include your generated header and construct the state once before calling `RunApplication`. Draw a single exported content region using `DrawDesignedUI(state, app.Theme)`. In a multi-window project, draw `NovaDesignedProject::DrawProject(state, app.Theme.Scale)` from the optional third callback. These are ImGui windows inside the one native application host; they are not additional OS windows.
+### Generated UI headers (optional)
+
+NovaUI Designer is a separate, currently non-public tool. These instructions are for developers who already have a generated header; the public C++ framework and starter do not require the Designer.
+
+For a recent single-window export, copy `DesignedUI.hpp` next to the root `main.cpp` and use the generated entry point, or write your own:
+
+```cpp
+#include <nova/app.hpp>
+#include "DesignedUI.hpp"
+
+int main()
+{
+    auto options = MakeDesignedAppOptions();
+    DesignedUIState state;
+
+    return Nova::RunApplication(options, [&](Nova::AppContext& app)
+    {
+        DrawDesignedUI(state, app.Theme);
+    });
+}
+```
+
+The exported options capture the window title, artboard dimensions, resize policy, theme, title-bar configuration (including its controls, centered title and icon settings), minimum size and content padding. The generated sizing accounts for a custom caption when enabled, and zero content padding preserves the artboard coordinates. Override individual options before calling `RunApplication` if needed. If your design uses file-drop events, retain the drop-event forwarding in the generated entry point.
+
+For a multi-window export, use the project's state and options:
+
+```cpp
+#include <nova/app.hpp>
+#include "DesignedUI.hpp"
+
+int main()
+{
+    auto options = NovaDesignedProject::MakeDesignedAppOptions();
+    NovaDesignedProject::ProjectState state;
+
+    return Nova::RunApplication(options, {}, [&](Nova::AppContext& app)
+    {
+        NovaDesignedProject::DrawProject(state, app.Theme.Scale);
+    });
+}
+```
+
+This uses one resizable native host containing multiple independent ImGui windows, not multiple OS windows. The project options initialize the host with the first designed window's theme; the individual designs retain their own window settings and state. Individual generated window namespaces also provide their own application options for use as standalone designs.
+
+Keep state outside the callback and put application behavior in your own source files. Re-export the header when the layout changes; preserve your hand-written entry point and review any generated state or identifier changes. The optional generated application options require `<nova/app.hpp>`. In an existing ImGui application, the core-only drawing API remains available without the standalone host. Older exports may need manually configured `AppOptions`.
 
 To configure CMake for the starter only:
 
